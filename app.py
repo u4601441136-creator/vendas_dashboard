@@ -1056,6 +1056,7 @@ with tab2:
                         y=resumo_resp["Total"],
                         text=resumo_resp["Total"].apply(lambda x: f"{x:,.2f}"),
                         textposition="outside",
+                        cliponaxis=False,
                         marker_color="#1f77b4",
                     )
                 ]
@@ -1064,6 +1065,7 @@ with tab2:
                 xaxis_title="Responsável",
                 yaxis_title="Total (EUR)",
                 height=420,
+                yaxis_range=[0, resumo_resp["Total"].max() * 1.15],
                 margin=dict(l=40, r=20, t=120, b=40),
             )
             st.plotly_chart(fig_resp, use_container_width=True)
