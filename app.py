@@ -1054,19 +1054,25 @@ with tab2:
                     go.Bar(
                         x=resumo_resp["Responsável"],
                         y=resumo_resp["Total"],
-                        text=resumo_resp["Total"].apply(lambda x: f"{x:,.2f}"),
-                        textposition="outside",
-                        cliponaxis=False,
                         marker_color="#1f77b4",
                     )
                 ]
             )
+            for i, row in resumo_resp.iterrows():
+                fig_resp.add_annotation(
+                    x=row["Responsável"],
+                    y=row["Total"],
+                    text=f"{row['Total']:,.2f}",
+                    yshift=12,
+                    showarrow=False,
+                    font=dict(size=11),
+                )
             fig_resp.update_layout(
                 xaxis_title="Responsável",
                 yaxis_title="Total (EUR)",
                 height=420,
-                yaxis_range=[0, resumo_resp["Total"].max() * 1.15],
-                margin=dict(l=40, r=20, t=120, b=40),
+                yaxis_range=[0, resumo_resp["Total"].max() * 1.2],
+                margin=dict(l=80, r=20, t=160, b=40),
             )
             st.plotly_chart(fig_resp, use_container_width=True)
 
