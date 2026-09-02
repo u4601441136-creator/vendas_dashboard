@@ -653,17 +653,14 @@ with tab1:
             clientes_v = sum(
                 v_data.get("daily_clients", {}).get(d, 0) for d in filtered_days
             )
-            dias_trabalho = sum(
-                1 for d in filtered_days if v_data.get("daily_sales", {}).get(d, 0) != 0
-            )
-            media_v = vendas_v / dias_trabalho if dias_trabalho > 0 else 0
+            media_v = vendas_v / len(filtered_days) if filtered_days else 0
 
             total_vendas += vendas_v
 
             vendedor_stats[v] = {
                 "vendas": vendas_v,
                 "clientes": clientes_v,
-                "dias_trabalho": dias_trabalho,
+                "dias_trabalho": len(filtered_days),
                 "media_diaria": media_v,
             }
 
@@ -679,7 +676,7 @@ with tab1:
 
         media_diaria_geral = total_vendas / len(filtered_days) if filtered_days else 0
         vendedores_ativos = sum(
-            1 for v in selected_vendedores if vendedor_stats[v]["dias_trabalho"] > 0
+            1 for v in selected_vendedores if vendedor_stats[v]["vendas"] > 0
         )
 
         kpi1, kpi2, kpi3 = st.columns(3)
@@ -782,7 +779,7 @@ with tab1:
             media_data = {
                 v.strip(): vendedor_stats[v]["media_diaria"]
                 for v in selected_vendedores
-                if vendedor_stats[v]["dias_trabalho"] > 0
+                if vendedor_stats[v]["vendas"] > 0
             }
             if media_data:
                 sorted_media = dict(
