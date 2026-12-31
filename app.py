@@ -670,16 +670,22 @@ if uploaded_yearly:
     progress = st.sidebar.progress(0)
     status = st.sidebar.empty()
 
-    with st.spinner("A atualizar dados anuais na base de dados..."):
-        success, msg = import_yearly_excel_to_mongodb(filepath)
-        progress.progress(100)
+    try:
+        with st.spinner("A atualizar dados anuais na base de dados..."):
+            success, msg = import_yearly_excel_to_mongodb(filepath)
+            progress.progress(100)
 
-    if success:
-        st.sidebar.success(msg)
-        os.remove(filepath)
-        st.rerun()
-    else:
-        st.sidebar.error(msg)
+        if success:
+            st.sidebar.success(msg)
+            os.remove(filepath)
+        else:
+            st.sidebar.error(msg)
+    except Exception as e:
+        st.sidebar.error(f"Erro ao atualizar dados anuais: {e}")
+        try:
+            os.remove(filepath)
+        except Exception:
+            pass
 
 if not monthly_data or not month_data:
     st.sidebar.warning("Nenhum dado encontrado na base de dados.")
