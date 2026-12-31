@@ -239,6 +239,15 @@ def import_yearly_excel_to_mongodb(filepath):
         return False, "MongoDB não disponível"
 
     records = list(_iter_excel_records(filepath))
+    if not records:
+        return False, "Nenhum registo encontrado no ficheiro"
+
+    # Identificar meses únicos no ficheiro para substituir completamente
+    months_in_file = sorted(set(r["month"] for r in records))
+
+    # Apagar todos os dados existentes desses meses (substituir, não acrescentar)
+    db.vendas.delete_many({"month": {"$in": months_in_file}})
+    db.processed_days.delete_many({"month": {"$in": months_in_file}})
 
     operations = []
     for rec in records:
@@ -264,7 +273,7 @@ def import_yearly_excel_to_mongodb(filepath):
             inserted += result.upserted_count or 0
             updated += result.modified_count or 0
 
-    return True, f"{inserted} novos registos, {updated} atualizados"
+    return True, f"{inserted} novos registos, {updated} atualizados (meses: {', '.join(months_in_file)})"
 
 
 def load_monthly_data():
@@ -654,7 +663,7 @@ st.sidebar.markdown("---")
 st.sidebar.markdown("### Atualização Anual (todos os meses)")
 st.sidebar.caption(
     "Carrega o ficheiro Excel do ano inteiro (ex: 'Vendas mensais vend (2026).xlsx'). "
-    "Atualiza os dados de cada dia/vendedor sem apagar o histórico existente."
+    "Substitui completamente os dados dos meses presentes no ficheiro (não acrescenta)."
 )
 uploaded_yearly = st.sidebar.file_uploader(
     "Upload ficheiro Excel anual", type=["xlsx"], key="yearly_upload"
