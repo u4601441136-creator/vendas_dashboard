@@ -8,7 +8,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
-from pymongo import MongoClient
+from pymongo import MongoClient, UpdateOne
 
 st.set_page_config(
     page_title="Mapa de Vendas",
@@ -238,22 +238,31 @@ def import_yearly_excel_to_mongodb(filepath):
     if db is None:
         return False, "MongoDB não disponível"
 
+    records = list(_iter_excel_records(filepath))
+
+    operations = []
+    for rec in records:
+        operations.append(
+            UpdateOne(
+                {
+                    "month": rec["month"],
+                    "vendor": rec["vendor"],
+                    "day": rec["day"],
+                },
+                {"$set": {"sales": rec["sales"], "clients": rec["clients"]}},
+                upsert=True,
+            )
+        )
+
     inserted = 0
     updated = 0
-    for rec in _iter_excel_records(filepath):
-        result = db.vendas.update_one(
-            {
-                "month": rec["month"],
-                "vendor": rec["vendor"],
-                "day": rec["day"],
-            },
-            {"$set": {"sales": rec["sales"], "clients": rec["clients"]}},
-            upsert=True,
-        )
-        if result.upserted_id is not None:
-            inserted += 1
-        else:
-            updated += 1
+    BATCH_SIZE = 1000
+    for i in range(0, len(operations), BATCH_SIZE):
+        batch = operations[i : i + BATCH_SIZE]
+        if batch:
+            result = db.vendas.bulk_write(batch, ordered=False)
+            inserted += result.upserted_count or 0
+            updated += result.modified_count or 0
 
     db.processed_days.drop()
 
