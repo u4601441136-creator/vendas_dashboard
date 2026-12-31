@@ -115,11 +115,7 @@ def evaluate_day_formula(formula, col_values):
     return None
 
 
-def import_excel_to_mongodb(filepath):
-    db = get_db()
-    if db is None:
-        return False, "MongoDB não disponível"
-
+def _iter_excel_records(filepath):
     import openpyxl
 
     wb = openpyxl.load_workbook(filepath, data_only=False)
@@ -141,10 +137,6 @@ def import_excel_to_mongodb(filepath):
         "Dezembro": "Dezembro",
     }
 
-    db.vendas.drop()
-    db.processed_days.drop()
-
-    count = 0
     for sheet_name in xl.sheet_names:
         display_name = sheet_name
         for pt, clean in month_map.items():
@@ -212,22 +204,60 @@ def import_excel_to_mongodb(filepath):
                     clients = 0
 
                 if sales != 0 or clients != 0:
-                    db.vendas.insert_one(
-                        {
-                            "month": display_name,
-                            "vendor": vendedor,
-                            "day": day_num,
-                            "sales": sales,
-                            "clients": clients,
-                        }
-                    )
-                    count += 1
+                    yield {
+                        "month": display_name,
+                        "vendor": vendedor,
+                        "day": day_num,
+                        "sales": sales,
+                        "clients": clients,
+                    }
 
     wb.close()
+
+
+def import_excel_to_mongodb(filepath):
+    db = get_db()
+    if db is None:
+        return False, "MongoDB não disponível"
+
+    db.vendas.drop()
+    db.processed_days.drop()
+
+    count = 0
+    for rec in _iter_excel_records(filepath):
+        db.vendas.insert_one(rec)
+        count += 1
 
     db.vendas.create_index([("month", 1), ("vendor", 1), ("day", 1)], unique=True)
 
     return True, f"{count} registos importados"
+
+
+def import_yearly_excel_to_mongodb(filepath):
+    db = get_db()
+    if db is None:
+        return False, "MongoDB não disponível"
+
+    inserted = 0
+    updated = 0
+    for rec in _iter_excel_records(filepath):
+        result = db.vendas.update_one(
+            {
+                "month": rec["month"],
+                "vendor": rec["vendor"],
+                "day": rec["day"],
+            },
+            {"$set": {"sales": rec["sales"], "clients": rec["clients"]}},
+            upsert=True,
+        )
+        if result.upserted_id is not None:
+            inserted += 1
+        else:
+            updated += 1
+
+    db.processed_days.drop()
+
+    return True, f"{inserted} novos registos, {updated} atualizados"
 
 
 def load_monthly_data():
@@ -634,6 +664,32 @@ else:
             st.rerun()
         else:
             st.sidebar.error(msg)
+
+    st.sidebar.markdown("---")
+    st.sidebar.markdown("### Atualização Anual (todos os meses)")
+    st.sidebar.caption(
+        "Carrega o ficheiro Excel do ano inteiro (ex: 'Vendas mensais vend (2026).xlsx'). "
+        "Atualiza os dados de cada dia/vendedor sem apagar o histórico existente."
+    )
+    uploaded_yearly = st.sidebar.file_uploader(
+        "Upload ficheiro Excel anual", type=["xlsx"], key="yearly_upload"
+    )
+    if uploaded_yearly:
+        filepath = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "data", uploaded_yearly.name
+        )
+        os.makedirs(os.path.dirname(filepath), exist_ok=True)
+        with open(filepath, "wb") as f:
+            f.write(uploaded_yearly.getbuffer())
+
+        success, msg = import_yearly_excel_to_mongodb(filepath)
+        if success:
+            st.sidebar.success(msg)
+            os.remove(filepath)
+            st.rerun()
+        else:
+            st.sidebar.error(msg)
+
     st.stop()
 
 tab1, tab2 = st.tabs(["Dashboard", "Análise Diária"])
