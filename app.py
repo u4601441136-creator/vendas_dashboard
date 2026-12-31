@@ -264,8 +264,6 @@ def import_yearly_excel_to_mongodb(filepath):
             inserted += result.upserted_count or 0
             updated += result.modified_count or 0
 
-    db.processed_days.drop()
-
     return True, f"{inserted} novos registos, {updated} atualizados"
 
 
@@ -669,7 +667,13 @@ if uploaded_yearly:
     with open(filepath, "wb") as f:
         f.write(uploaded_yearly.getbuffer())
 
-    success, msg = import_yearly_excel_to_mongodb(filepath)
+    progress = st.sidebar.progress(0)
+    status = st.sidebar.empty()
+
+    with st.spinner("A atualizar dados anuais na base de dados..."):
+        success, msg = import_yearly_excel_to_mongodb(filepath)
+        progress.progress(100)
+
     if success:
         st.sidebar.success(msg)
         os.remove(filepath)
