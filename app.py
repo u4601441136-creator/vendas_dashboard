@@ -642,7 +642,33 @@ if monthly_data:
         selected_vendedores = st.sidebar.multiselect(
             "Vendedores", vendedores_disponiveis, default=vendedores_disponiveis
         )
-else:
+
+st.sidebar.markdown("---")
+st.sidebar.markdown("### Atualização Anual (todos os meses)")
+st.sidebar.caption(
+    "Carrega o ficheiro Excel do ano inteiro (ex: 'Vendas mensais vend (2026).xlsx'). "
+    "Atualiza os dados de cada dia/vendedor sem apagar o histórico existente."
+)
+uploaded_yearly = st.sidebar.file_uploader(
+    "Upload ficheiro Excel anual", type=["xlsx"], key="yearly_upload"
+)
+if uploaded_yearly:
+    filepath = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "data", uploaded_yearly.name
+    )
+    os.makedirs(os.path.dirname(filepath), exist_ok=True)
+    with open(filepath, "wb") as f:
+        f.write(uploaded_yearly.getbuffer())
+
+    success, msg = import_yearly_excel_to_mongodb(filepath)
+    if success:
+        st.sidebar.success(msg)
+        os.remove(filepath)
+        st.rerun()
+    else:
+        st.sidebar.error(msg)
+
+if not monthly_data or not month_data:
     st.sidebar.warning("Nenhum dado encontrado na base de dados.")
     st.sidebar.info("Faça upload do ficheiro Excel mensal para importar os dados.")
 
@@ -658,31 +684,6 @@ else:
             f.write(uploaded_excel.getbuffer())
 
         success, msg = import_excel_to_mongodb(filepath)
-        if success:
-            st.sidebar.success(msg)
-            os.remove(filepath)
-            st.rerun()
-        else:
-            st.sidebar.error(msg)
-
-    st.sidebar.markdown("---")
-    st.sidebar.markdown("### Atualização Anual (todos os meses)")
-    st.sidebar.caption(
-        "Carrega o ficheiro Excel do ano inteiro (ex: 'Vendas mensais vend (2026).xlsx'). "
-        "Atualiza os dados de cada dia/vendedor sem apagar o histórico existente."
-    )
-    uploaded_yearly = st.sidebar.file_uploader(
-        "Upload ficheiro Excel anual", type=["xlsx"], key="yearly_upload"
-    )
-    if uploaded_yearly:
-        filepath = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "data", uploaded_yearly.name
-        )
-        os.makedirs(os.path.dirname(filepath), exist_ok=True)
-        with open(filepath, "wb") as f:
-            f.write(uploaded_yearly.getbuffer())
-
-        success, msg = import_yearly_excel_to_mongodb(filepath)
         if success:
             st.sidebar.success(msg)
             os.remove(filepath)
